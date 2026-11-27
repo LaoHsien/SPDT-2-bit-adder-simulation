@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>運算的本質：自製二位元加法器 | WeClass X TSMC</title>
+<title>運算的本質：自製二位元加法器（含減法器彩蛋） | WeClass X TSMC</title>
 <style>
   :root {
     --bg-main: #0f172a;
@@ -30,72 +30,88 @@
     overflow: hidden;
   }
 
-  /* 頂部導覽列 */
+  /* 頂部導覽列（確保所有控制項穩定維持在右上角同一排，不掉行） */
   header {
     background: linear-gradient(90deg, #0f172a 0%, #1e293b 60%, #0f172a 100%);
     border-bottom: 1px solid #334155;
-    padding: 8px 16px;
+    padding: 7px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
     flex-shrink: 0;
+    min-width: 0;
   }
 
   .brand-title {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
+    flex-shrink: 0;
   }
 
   .brand-badge {
     background: linear-gradient(135deg, #ea580c 0%, #dc2626 100%);
     color: #fff;
     font-weight: 900;
-    padding: 5px 12px;
+    padding: 4px 9px;
     border-radius: 6px;
-    font-size: 14px;
-    letter-spacing: 0.6px;
+    font-size: 13px;
+    letter-spacing: 0.5px;
     white-space: nowrap;
     box-shadow: 0 2px 8px rgba(234, 88, 12, 0.4);
   }
 
   .brand-title h1 {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 800;
     color: #f8fafc;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
   }
 
   .header-controls {
     display: flex;
     align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    flex-shrink: 1;
   }
 
   select, button {
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 12px;
     border-radius: 6px;
     border: 1px solid #475569;
     background: #1e293b;
     color: #f8fafc;
-    padding: 6px 11px;
+    padding: 5px 8px;
     cursor: pointer;
     transition: all 0.15s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   button:hover { background: #334155; border-color: #64748b; }
   button:active { transform: translateY(1px); }
 
+  #stage-select {
+    max-width: 195px;
+    min-width: 110px;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .mode-btn-group {
     display: inline-flex;
     background: #0f172a;
-    padding: 3px;
+    padding: 2px;
     border-radius: 8px;
     border: 1px solid #475569;
-    gap: 4px;
+    gap: 3px;
+    flex-shrink: 0;
   }
 
   .mode-btn {
@@ -103,19 +119,26 @@
     background: transparent;
     color: #94a3b8;
     font-weight: 700;
-    padding: 5px 11px;
+    padding: 4px 8px;
     border-radius: 5px;
+    white-space: nowrap;
+    font-size: 12px;
   }
   .mode-btn:hover { color: #fff; background: #1e293b; }
   .mode-btn.active-guided {
     background: #2563eb;
     color: #fff;
-    box-shadow: 0 0 10px rgba(37, 99, 235, 0.4);
+    box-shadow: 0 0 10px rgba(37, 99, 235, 0.45);
   }
   .mode-btn.active-free {
     background: #7c3aed;
     color: #fff;
-    box-shadow: 0 0 10px rgba(124, 58, 237, 0.4);
+    box-shadow: 0 0 10px rgba(124, 58, 237, 0.45);
+  }
+  .mode-btn.active-sub {
+    background: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
   }
 
   .btn-primary {
@@ -223,7 +246,7 @@
     position: absolute;
     top: 16px;
     right: 16px;
-    width: 240px;
+    width: 265px;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -252,6 +275,11 @@
     background: rgba(30, 17, 54, 0.92);
   }
 
+  .hud-pill.sub-mode-pill {
+    border-color: #f59e0b;
+    background: rgba(45, 22, 6, 0.94);
+  }
+
   .hud-pill.collapsed {
     width: auto;
     padding: 6px 10px;
@@ -260,6 +288,10 @@
 
   .hud-pill.free-mode-pill.collapsed {
     background: rgba(30, 17, 54, 0.85);
+  }
+
+  .hud-pill.sub-mode-pill.collapsed {
+    background: rgba(45, 22, 6, 0.88);
   }
 
   .hud-header {
@@ -287,6 +319,12 @@
     border-color: rgba(168, 85, 247, 0.45);
   }
 
+  .hud-pill.sub-mode-pill .hud-toggle-btn {
+    color: #fde047;
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.5);
+  }
+
   .hud-body {
     margin-top: 6px;
     padding-top: 6px;
@@ -295,6 +333,46 @@
 
   .hud-pill.collapsed .hud-body {
     display: none;
+  }
+
+  /* 畫布右下角縮放與平移控制列 */
+  .canvas-zoom-bar {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(4px);
+    padding: 4px 6px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    z-index: 12;
+  }
+
+  .zoom-btn {
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 800;
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #f8fafc;
+    border-radius: 5px;
+  }
+  .zoom-btn:hover {
+    background: #334155;
+    border-color: #38bdf8;
+    color: #38bdf8;
+  }
+
+  .zoom-readout {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #fde047;
+    min-width: 44px;
+    text-align: center;
   }
 
   .short-circuit-banner {
@@ -317,7 +395,7 @@
 
   /* 右側教學與控制面板 */
   .side-panel {
-    width: 400px;
+    width: 420px;
     background: var(--bg-panel);
     border-left: 1px solid #334155;
     display: flex;
@@ -352,6 +430,9 @@
   }
   .step-badge.free-badge {
     background: #7c3aed;
+  }
+  .step-badge.sub-badge {
+    background: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
   }
 
   .step-counter {
@@ -569,6 +650,216 @@
     font-weight: 700;
   }
 
+  /* ============================================================================
+     減法器模式(特殊) 專屬右側面板樣式與原生數學符號排版
+     ============================================================================ */
+  #subtractor-panel {
+    display: none;
+    flex-direction: column;
+    gap: 11px;
+    flex: 1;
+  }
+
+  .math-inline {
+    font-family: "Cambria Math", "Times New Roman", "Microsoft JhengHei", serif;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+
+  .math-block {
+    display: block;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin: 6px 0;
+    text-align: center;
+    font-family: "Cambria Math", "Times New Roman", "Microsoft JhengHei", serif;
+    font-size: 15px;
+    font-weight: 800;
+    color: #fde047;
+    letter-spacing: 0.6px;
+  }
+
+  .overline {
+    text-decoration: overline;
+    text-decoration-thickness: 1.6px;
+  }
+
+  .pin-code {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #7dd3fc;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 4px;
+    margin: 0 1px;
+  }
+
+  .sub-easter-banner {
+    background: linear-gradient(135deg, rgba(217, 119, 6, 0.22) 0%, rgba(234, 88, 12, 0.28) 100%);
+    border: 1.5px solid #f59e0b;
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #fef3c7;
+    font-weight: 700;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .sub-live-box {
+    background: #1e293b;
+    border: 1.5px solid #475569;
+    border-radius: 9px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .sub-equation-main {
+    font-size: 16.5px;
+    font-weight: 900;
+    color: #fbbf24;
+    text-align: center;
+    letter-spacing: 0.4px;
+  }
+  .sub-equation-main.neg-result {
+    color: #fb7185;
+  }
+
+  .sub-twos-breakdown {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #38bdf8;
+    text-align: center;
+  }
+
+  .sub-preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .sub-preset-btn {
+    padding: 7px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    border-radius: 6px;
+    text-align: center;
+  }
+  .sub-preset-btn:hover {
+    background: #334155;
+    border-color: #f59e0b;
+    color: #fde047;
+  }
+  .sub-preset-btn.neg-preset {
+    border-color: rgba(244, 63, 94, 0.5);
+    color: #fecdd3;
+  }
+
+  /* 減法器原理分頁 Tab 列 */
+  .sub-tab-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: #1e293b;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+  }
+
+  .sub-tab-btn {
+    padding: 6px 4px;
+    font-size: 11.5px;
+    font-weight: 800;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: #94a3b8;
+    text-align: center;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .sub-tab-btn:hover {
+    color: #f8fafc;
+    background: rgba(255,255,255,0.06);
+  }
+  .sub-tab-btn.active {
+    background: #d97706;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45);
+  }
+
+  .sub-tab-content {
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 12.8px;
+    line-height: 1.65;
+    color: #cbd5e1;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .sub-tab-content.active {
+    display: flex;
+  }
+
+  .sub-concept-card {
+    background: #1e293b;
+    border-left: 3.5px solid #f59e0b;
+    border-radius: 0 8px 8px 0;
+    padding: 9px 11px;
+  }
+  .sub-concept-card h4 {
+    color: #fbbf24;
+    font-size: 13.5px;
+    margin-bottom: 5px;
+  }
+  .sub-concept-card.cyan-card {
+    border-left-color: #38bdf8;
+  }
+  .sub-concept-card.cyan-card h4 {
+    color: #38bdf8;
+  }
+  .sub-concept-card.rose-card {
+    border-left-color: #fb7185;
+  }
+  .sub-concept-card.rose-card h4 {
+    color: #fda4af;
+  }
+
+  .sub-compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .sub-compare-table th, .sub-compare-table td {
+    border: 1px solid #334155;
+    padding: 5px 6px;
+    text-align: left;
+    line-height: 1.45;
+  }
+  .sub-compare-table th {
+    background: #0f172a;
+    color: #fbbf24;
+  }
+
   /* SVG 內部互動樣式 */
   .terminal-group {
     cursor: pointer;
@@ -647,17 +938,18 @@
 <header>
   <div class="brand-title">
     <span class="brand-badge">WeClass X TSMC</span>
-    <h1>運算的本質：自製二位元加法器</h1>
+    <h1 id="main-header-title">運算的本質：自製二位元加法器</h1>
   </div>
   <div class="header-controls">
     <div class="mode-btn-group">
       <button class="mode-btn active-guided" id="btn-mode-guided" onclick="setSimulatorMode('guided')">🧭 引導模式</button>
       <button class="mode-btn" id="btn-mode-free" onclick="setSimulatorMode('free')">🛠️ 自由模式</button>
+      <button class="mode-btn" id="btn-mode-sub" onclick="setSimulatorMode('subtractor')">➖ 減法器模式(特殊)</button>
     </div>
 
     <select id="stage-select" onchange="jumpToStep(parseInt(this.value))" title="選擇教學步驟"></select>
     <button onclick="toggleCurrentFlowVis()" id="btn-flow-vis">⚡ 電流高亮：開啟</button>
-    <button class="btn-success" onclick="completeAllWires()">🔌 一鍵接完</button>
+    <button class="btn-success" onclick="completeAllWires()" id="btn-complete-all">🔌 一鍵接完</button>
     <button class="btn-danger" onclick="resetAllWires()">🔄 重置回步驟 1</button>
   </div>
 </header>
@@ -678,9 +970,18 @@
         </div>
         <div class="hud-body" id="hud-mode-body">
           1. 依序點擊畫布上閃爍的兩個端點完成拉線，或按右側「⚡ 自動接上此線」。<br>
-          2. 隨時可點擊 <b>A0、B0、A1、B1</b> 測試燈號！
+          2. 隨時可點擊 <b>A0、B0、A1、B1</b> 測試燈號！<br>
+          3. 畫布支援<b>滾輪縮放</b>與<b>拖曳平移</b>局部檢視。
         </div>
       </div>
+    </div>
+
+    <!-- 畫布右下角縮放控制列 -->
+    <div class="canvas-zoom-bar" title="可使用滑鼠滾輪縮放畫布，放大後按住空白處拖曳平移">
+      <button class="zoom-btn" onclick="zoomCanvasBy(0.8)" title="放大畫布">🔍 +</button>
+      <span class="zoom-readout" id="zoom-pct-text">100%</span>
+      <button class="zoom-btn" onclick="zoomCanvasBy(1.25)" title="縮小畫布">−</button>
+      <button class="zoom-btn" onclick="resetCanvasZoom()" title="恢復 100% 原始視角">100%</button>
     </div>
 
     <svg id="circuit-svg" viewBox="0 0 1380 940" preserveAspectRatio="xMidYMid meet"></svg>
@@ -689,8 +990,9 @@
 
   <!-- 右側教學引導與控制區 -->
   <div class="side-panel">
-    <!-- 步驟教學卡片 / 自由模式卡片 -->
-    <div class="panel-card">
+    <!-- ================= 【引導模式 & 自由模式 專屬 3 張卡片】 ================= -->
+    <!-- 1. 步驟教學卡片 / 自由模式卡片 -->
+    <div class="panel-card" id="card-main-control">
       <div class="step-header">
         <span class="step-badge" id="step-mode-badge">步驟 1</span>
         <span class="step-counter" id="step-counter-text">進度 1 / 35</span>
@@ -739,8 +1041,8 @@
       </div>
     </div>
 
-    <!-- 隨時按壓開關組測試區 -->
-    <div class="panel-card">
+    <!-- 2. 隨時按壓開關組測試區 -->
+    <div class="panel-card" id="card-switch-console">
       <div class="switch-console-title">
         <span>🎛️ 隨時模擬按下開關組（整組連動）</span>
         <button onclick="releaseAllSwitches()" style="padding:2px 8px;font-size:11.5px;">全部放開</button>
@@ -769,8 +1071,8 @@
       </div>
     </div>
 
-    <!-- 測試真值表 -->
-    <div class="panel-card" style="flex:1;display:flex;flex-direction:column;min-height:175px;">
+    <!-- 3. 測試真值表 -->
+    <div class="panel-card" id="card-truth-table" style="flex:1;display:flex;flex-direction:column;min-height:175px;">
       <div class="switch-console-title">
         <span>📋 全組合測試真值表（點擊任一列自動按開關）</span>
       </div>
@@ -785,6 +1087,135 @@
           </thead>
           <tbody id="truth-table-body"></tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- ================= 【減法器模式(特殊) 專屬面板】 ================= -->
+    <div id="subtractor-panel">
+      <!-- 進階彩蛋提醒橫幅 -->
+      <div class="sub-easter-banner">
+        <span style="font-size:16px;line-height:1.2;">⚠️</span>
+        <div>此為進階邏輯彩蛋，建議完全搞懂二位元加法器後再來挑戰理解！<br><span style="font-weight:500;color:#fde68a;">請直接點擊左側畫布上的 <b>A0、A1、B0、B1</b> 開關組進行互動測試。</span></div>
+      </div>
+
+      <!-- 精簡即時算式與快速試按列 -->
+      <div class="panel-card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="step-header" style="margin-bottom:0;">
+          <span class="step-badge sub-badge">➖ 3 位元二補數減法器 (A − B)</span>
+          <button onclick="releaseAllSwitches()" style="padding:3px 9px;font-size:11.5px;font-weight:700;">全部放開 (0−0)</button>
+        </div>
+
+        <div class="sub-live-box">
+          <div class="sub-equation-main" id="sub-eq-main">A (00₂ = 0) − B (00₂ = 0) = 0</div>
+          <div class="sub-twos-breakdown" id="sub-twos-detail">甲(0) + 乙(0) + 丙(0) = 0</div>
+        </div>
+
+        <div style="font-size:11.5px;color:#94a3b8;font-weight:700;">⚡ 經典案例一鍵試按：</div>
+        <div class="sub-preset-grid">
+          <button class="sub-preset-btn" onclick="setSwitchesFromRow(0, 1, 1, 0)">2 − 1 = 1 (個位借位)</button>
+          <button class="sub-preset-btn neg-preset" onclick="setSwitchesFromRow(1, 0, 0, 1)">1 − 2 = −1 (三燈全亮)</button>
+          <button class="sub-preset-btn neg-preset" onclick="setSwitchesFromRow(1, 0, 1, 1)">1 − 3 = −2 (負數借位)</button>
+          <button class="sub-preset-btn neg-preset" onclick="setSwitchesFromRow(0, 0, 1, 1)">0 − 3 = −3 (最小負數)</button>
+        </div>
+      </div>
+
+      <!-- 結構化原理深度解說（分頁 Tab，全原生 HTML 與 Unicode 數學符號渲染） -->
+      <div class="panel-card" style="flex:1;display:flex;flex-direction:column;gap:9px;min-height:260px;">
+        <div style="font-size:13px;font-weight:800;color:#fbbf24;">🧠 硬體改造與二補數原理深度解說</div>
+
+        <div class="sub-tab-bar">
+          <button class="sub-tab-btn active" id="sub-tab-btn-0" onclick="switchSubTab(0)">核心總覽<br>0 新零件</button>
+          <button class="sub-tab-btn" id="sub-tab-btn-1" onclick="switchSubTab(1)">改動一<br>a2 借位線</button>
+          <button class="sub-tab-btn" id="sub-tab-btn-2" onclick="switchSubTab(2)">改動二<br>甲燈改 NC</button>
+          <button class="sub-tab-btn" id="sub-tab-btn-3" onclick="switchSubTab(3)">核心彩蛋<br>為何是 −4</button>
+        </div>
+
+        <!-- Tab 0: 核心總覽 -->
+        <div class="sub-tab-content active" id="sub-tab-panel-0">
+          <div class="sub-concept-card">
+            <h4>📐 為什麼 <span class="math-inline">A − B</span> 只需要「0 新零件」？</h4>
+            根據數位邏輯的二補數公式：
+            <span class="math-block">A − B = A + <span class="overline">B</span> + 1</span>
+            在個位數（<span class="math-inline">2<sup>0</sup></span> 位元）中，把 <span class="math-inline">B<sub>0</sub></span> 取反變成 <span class="math-inline"><span class="overline">B<sub>0</sub></span></span>，接著又要再加上補數的 <span class="math-inline">+1</span>，兩次反轉剛好「負負得正」：<br>
+            <span class="math-inline" style="color:#38bdf8;font-size:13.8px;">A<sub>0</sub> ⊕ <span class="overline">B<sub>0</sub></span> ⊕ 1 = A<sub>0</sub> ⊕ B<sub>0</sub></span> ！
+          </div>
+          <div class="sub-concept-card cyan-card">
+            <h4>🔒 哪些電路完全不用動？（保留 23 條原線）</h4>
+            • <b>丙燈 XOR（<span class="pin-code">a1, b1</span>）</b>：個位差值邏輯與加法完全相同，一條線都不用動！<br>
+            • <b>乙燈 XOR（<span class="pin-code">c1, d1</span>）與 XNOR（<span class="pin-code">c2, d2</span>）</b>：只要把原本進來供電的「進位線 / 未進位線」換成「借位線 / 未借位線」，十位數的加減法本體結構完全共用！<br>
+            • <b>總計僅改動 A 組 4 顆開關（<span class="pin-code">a2, a3, e1, f1</span>）的 5 條連接</b>，B 組開關完全不動。
+          </div>
+        </div>
+
+        <!-- Tab 1: 改動一 -->
+        <div class="sub-tab-content" id="sub-tab-panel-1">
+          <div class="sub-concept-card">
+            <h4>🔀 <span class="pin-code">a2</span> 藍線 (NO) ↔ 紫線 (NC) 對調</h4>
+            畫布上發光標示的 <b style="color:#fbbf24;">改動 1、改動 2</b> 就是將個位數的「進位判斷」改造成「借位判斷」：
+            <table class="sub-compare-table">
+              <thead>
+                <tr>
+                  <th>線路功能</th>
+                  <th>加法器原接法</th>
+                  <th>減法器改接法</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>進位 / 借位線</b><br><span style="color:#94a3b8;">(送電給乙燈 XNOR)</span></td>
+                  <td><span style="color:#60a5fa;">a2.NO(藍)</span> ➔ b2.COM<br>(<span class="math-inline">A<sub>0</sub> = 1, B<sub>0</sub> = 1</span> 才進位)</td>
+                  <td><b style="color:#c084fc;">a2.NC(紫)</b> ➔ b2.COM<br>(<span class="math-inline">A<sub>0</sub> = 0, B<sub>0</sub> = 1</span> 才借位)</td>
+                </tr>
+                <tr>
+                  <td><b>未進位 / 未借位線</b><br><span style="color:#94a3b8;">(送電給乙燈 XOR)</span></td>
+                  <td><span style="color:#c084fc;">a2.NC(紫)</span> + b2.NC 扭線<br>(沒進位的 3 種情況)</td>
+                  <td><b style="color:#60a5fa;">a2.NO(藍)</b> + b2.NC 扭線<br>(<span class="math-inline">A<sub>0</sub> = 1</span> 或 <span class="math-inline">B<sub>0</sub> = 0</span> 夠減)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="sub-concept-card cyan-card">
+            <h4>💡 試試按 <span class="pin-code">2 − 1 = 1</span> 觀察電流！</h4>
+            當 <span class="math-inline">A = 2 (10<sub>2</sub>), B = 1 (01<sub>2</sub>)</span> 時，個位 <span class="math-inline">0 − 1</span> 不夠減！此時 <span class="pin-code">a2</span> 沒按走 <span class="pin-code">NC(紫)</span>、<span class="pin-code">b2</span> 按下走 <span class="pin-code">NO(藍)</span>，電力精準送進<b>「借位線」</b>並切換乙燈改走 XNOR 閘，把原本借走的 <span class="math-inline">2</span> 扣掉！
+          </div>
+        </div>
+
+        <!-- Tab 2: 改動二 -->
+        <div class="sub-tab-content" id="sub-tab-panel-2">
+          <div class="sub-concept-card">
+            <h4>🔄 甲燈路徑 <span class="pin-code">a3, e1, f1</span> 全從 <span class="pin-code">NO</span> 改插 <span class="pin-code">NC</span></h4>
+            畫布上發光標示的 <b style="color:#fbbf24;">改動 3、改動 4、改動 5</b>，是把甲燈路徑上所有 A 組開關從常開腳 (<span class="pin-code">NO</span>) 改插到常閉腳 (<span class="pin-code">NC</span>)：<br>
+            • <b>改動 3</b>：<span class="pin-code">a3.NC (銀灰)</span> ➔ <span class="pin-code">b3.COM (黑)</span><br>
+            • <b>改動 4</b>：<span class="pin-code">e1.NC (銀灰)</span> ➔ <span class="pin-code">e2.COM (黑)</span><br>
+            • <b>改動 5</b>：<span class="pin-code">f1.NC (銀灰)</span> ➔ <span class="pin-code">NODE_JIA2</span> 扭線
+          </div>
+          <div class="sub-concept-card cyan-card">
+            <h4>🧮 邏輯反相的物理意義：<span class="math-inline">A + B ≥ 4 ⟹ A &lt; B</span></h4>
+            在硬體上，把 A 組開關從 <span class="pin-code">NO</span> 換成 <span class="pin-code">NC</span>，等價於在布林代數裡把 <span class="math-inline">A<sub>0</sub>, A<sub>1</sub></span> 全部加上反相器變成 <span class="math-inline"><span class="overline">A<sub>0</sub></span>, <span class="overline">A<sub>1</sub></span></span>：<br>
+            • <span class="pin-code">e1.NC → e2.NO</span>：偵測 <span class="math-inline"><span class="overline">A<sub>1</sub></span> · B<sub>1</sub></span>（十位直接不夠減，如 <span class="math-inline">0 − 2</span>）<br>
+            • <span class="pin-code">a3.NC → b3.NO → (f1.NC ∥ f2.NO)</span>：偵測個位不夠減 (<span class="math-inline"><span class="overline">A<sub>0</sub></span> · B<sub>0</sub></span>) 且十位無法彌補 (<span class="math-inline"><span class="overline">A<sub>1</sub></span> + B<sub>1</sub></span>)，如 <span class="math-inline">1 − 2</span>。<br>
+            兩者合併，甲燈亮起的條件就精準變成：<b style="color:#fde047;">當且僅當 <span class="math-inline">A &lt; B</span>（整體不夠減）</b>！
+          </div>
+        </div>
+
+        <!-- Tab 3: 核心彩蛋 -->
+        <div class="sub-tab-content" id="sub-tab-panel-3">
+          <div class="sub-concept-card rose-card">
+            <h4>🤯 為什麼 <span class="pin-code">1 − 2 = −1</span> 時三燈全亮 <span class="pin-code">111<sub>2</sub></span>，而不是 <span class="pin-code">−3</span>？</h4>
+            如果甲燈只是單純的「負號燈」，那 <span class="pin-code">111<sub>2</sub></span> 就會被誤讀成 <span class="math-inline">−(2 + 1) = −3</span>！<br>
+            但在真實電腦的 <b>3 位元二補數（Two's Complement）</b> 系統中，當 <span class="math-inline">A &lt; B</span> 不夠減時，電路是向更高的第 3 位借了一個 <span class="math-inline">2<sup>2</sup> = 4</span>，因此最高位甲燈的權重是 <b style="color:#fda4af;"><span class="math-inline">−2<sup>2</sup> = −4</span></b>！
+          </div>
+          <div class="sub-concept-card">
+            <h4>✅ 親自驗算所有負數結果：</h4>
+            • <b><span class="pin-code">111<sub>2</sub></span>（甲乙丙全亮）</b> <span class="math-inline">= <b>−4</b> + 2 + 1 = <b>−1</b></span><br>
+              <span style="color:#94a3b8;">（試按 <span class="pin-code">0−1</span>、<span class="pin-code">1−2</span>、<span class="pin-code">2−3</span>，全都會亮 <span class="pin-code">111<sub>2</sub></span>！）</span><br>
+            • <b><span class="pin-code">110<sub>2</sub></span>（亮甲、乙）</b> <span class="math-inline">= <b>−4</b> + 2 + 0 = <b>−2</b></span><br>
+              <span style="color:#94a3b8;">（試按 <span class="pin-code">0−2</span>、<span class="pin-code">1−3</span>！）</span><br>
+            • <b><span class="pin-code">101<sub>2</sub></span>（亮甲、丙）</b> <span class="math-inline">= <b>−4</b> + 0 + 1 = <b>−3</b></span><br>
+              <span style="color:#94a3b8;">（試按 <span class="pin-code">0−3</span>！）</span><br>
+            這就是現代 CPU 算術邏輯單元（ALU）能用同一套加法器硬體同時處理正負數加減法的終極秘密！
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -804,6 +1235,7 @@ const WIRE_COLORS = {
   black:  { hex: '#1e293b', name: '黑' },
   white:  { hex: '#f8fafc', name: '白' },
   grey:   { hex: '#94a3b8', name: '灰' },
+  silver: { hex: '#cbd5e1', name: '銀灰(NC)' },
   brown:  { hex: '#92400e', name: '咖啡' }
 };
 
@@ -842,12 +1274,14 @@ function initTerminals() {
     TERMINALS[`${sw.down}.NO`]  = { id: `${sw.down}.NO`,  label: `${sw.down} 的 NO (藍)`,  x: cx + 105, y: cy + 65,  pinX: cx + 22, pinY: cy + 65,  color: 'blue', group: id, swName: sw.down, role: 'NO' };
     TERMINALS[`${sw.down}.COM`] = { id: `${sw.down}.COM`, label: `${sw.down} 的 COM (綠)`, x: cx + 105, y: cy + 98,  pinX: cx + 22, pinY: cy + 98,  color: 'green', group: id, swName: sw.down, role: 'COM' };
 
-    // 左側橫置開關 (a3, b3, e1, e2) - 腳位朝下：COM(黑), NO(白), NC(不接)
+    // 左側橫置開關 (a3, b3, e1, e2) - 腳位朝下：COM(黑), NO(白), NC(進階實驗腳位)
     TERMINALS[`${sw.left}.COM`] = { id: `${sw.left}.COM`, label: `${sw.left} 的 COM (黑)`, x: cx - 118, y: cy + 110, pinX: cx - 118, pinY: cy + 26, color: 'black', group: id, swName: sw.left, role: 'COM' };
     TERMINALS[`${sw.left}.NO`]  = { id: `${sw.left}.NO`,  label: `${sw.left} 的 NO (白)`,  x: cx - 82,  y: cy + 110, pinX: cx - 82,  pinY: cy + 26, color: 'white', group: id, swName: sw.left, role: 'NO' };
+    TERMINALS[`${sw.left}.NC`]  = { id: `${sw.left}.NC`,  label: `${sw.left} 的 NC (實驗腳位)`, x: cx - 46, y: cy + 92, pinX: cx - 46, pinY: cy + 26, color: 'silver', group: id, swName: sw.left, role: 'NC', isAdvancedNc: true };
 
-    // 右側橫置開關 (f1, f2) - 腳位朝上：NC(不接), NO(咖啡), COM(灰)
+    // 右側橫置開關 (f1, f2) - 腳位朝上：NC(進階實驗腳位), NO(咖啡), COM(灰)
     if (sw.right) {
+      TERMINALS[`${sw.right}.NC`]  = { id: `${sw.right}.NC`,  label: `${sw.right} 的 NC (實驗腳位)`, x: cx + 36,  y: cy - 95,  pinX: cx + 36,  pinY: cy - 26, color: 'silver', group: id, swName: sw.right, role: 'NC', isAdvancedNc: true };
       TERMINALS[`${sw.right}.NO`]  = { id: `${sw.right}.NO`,  label: `${sw.right} 的 NO (咖啡)`, x: cx + 72,  y: cy - 115, pinX: cx + 72,  pinY: cy - 26, color: 'brown', group: id, swName: sw.right, role: 'NO' };
       TERMINALS[`${sw.right}.COM`] = { id: `${sw.right}.COM`, label: `${sw.right} 的 COM (灰)`,  x: cx + 108, y: cy - 115, pinX: cx + 108, pinY: cy - 26, color: 'grey', group: id, swName: sw.right, role: 'COM' };
     }
@@ -866,8 +1300,8 @@ function initTerminals() {
   TERMINALS['LED_BING_NEG'] = { id: 'LED_BING_NEG', label: '丙燈短腳 (-)', x: 1065, y: 112, color: 'brown', isLed: true };
 
   // 關鍵中繼扭線與標註節點
-  TERMINALS['NODE_NO_CARRY'] = { id: 'NODE_NO_CARRY', label: '未進位線 (a2/b2的NC扭線)', x: 1245, y: 515, color: 'purple', isTag: true, tagText: '未進位線' };
-  TERMINALS['NODE_CARRY']    = { id: 'NODE_CARRY',    label: '進位線 (來自b2的NO)',      x: 1155, y: 365, color: 'blue',   isTag: true, tagText: '進位線' };
+  TERMINALS['NODE_NO_CARRY'] = { id: 'NODE_NO_CARRY', label: '未進位線 (a2/b2的NC扭線)', x: 1245, y: 515, color: 'purple', isTag: true, tagText: '未進位線', subTagText: '未借位線' };
+  TERMINALS['NODE_CARRY']    = { id: 'NODE_CARRY',    label: '進位線 (來自b2的NO)',      x: 1155, y: 365, color: 'blue',   isTag: true, tagText: '進位線',   subTagText: '借位線' };
   TERMINALS['NODE_YI1']      = { id: 'NODE_YI1',      label: '標註「乙1」(來自d1的COM)', x: 115,  y: 195, color: 'red',    isTag: true, tagText: '乙1' };
   TERMINALS['NODE_YI2']      = { id: 'NODE_YI2',      label: '標註「乙2」與乙1扭線處',   x: 115,  y: 265, color: 'green',  isTag: true, tagText: '乙1+乙2扭線' };
   TERMINALS['NODE_JIA1']     = { id: 'NODE_JIA1',     label: '標註「甲1」(來自b3的NO)',  x: 590,  y: 410, color: 'white',  isTag: true, tagText: '甲1' };
@@ -877,7 +1311,7 @@ function initTerminals() {
 initTerminals();
 
 // ============================================================================
-// 2. 完整接線定義與直角路徑座標
+// 2. 完整標準加法器接線 (W1~W28) 與減法器專屬接線 (SUB_WIRES)
 // ============================================================================
 const WIRES = [
   // --- 階段 1: 從 A0 開始 (個位數 XOR，控制丙燈) ---
@@ -1111,6 +1545,47 @@ const WIRES = [
   }
 ];
 
+// 減法器模式(特殊) 的 5 條改動接線定義 (其餘 23 條完全沿用 WIRES)
+const SUB_MODIFIED_WIRES = {
+  W6: {
+    id: 'W6', isSubModified: true, modTag: '改動1:借位線',
+    from: 'a2.NC', to: 'b2.COM', color: 'purple', color2: 'green',
+    method: 'pin', pinPos: [1195, 580],
+    path: [[1085,732], [1195,732], [1195,398], [1085,398]]
+  },
+  W7: {
+    id: 'W7', isSubModified: true, modTag: '改動2:未借位線',
+    from: 'a2.NO', to: 'b2.NC', viaNode: 'NODE_NO_CARRY', color: 'blue', color2: 'purple',
+    method: 'twist', twistPos: [1245, 515],
+    path: [[1085,765], [1245,765], [1245,332], [1085,332]]
+  },
+  W19: {
+    id: 'W19', isSubModified: true, modTag: '改動3:a3改NC',
+    from: 'a3.NC', to: 'b3.COM', color: 'silver', color2: 'black',
+    method: 'pin', pinPos: [1290, 620],
+    path: [[934,792], [934,876], [1290,876], [1290,478], [862,478], [862,410]]
+  },
+  W22: {
+    id: 'W22', isSubModified: true, modTag: '改動4:e1改NC',
+    from: 'e1.NC', to: 'e2.COM', color: 'silver', color2: 'black',
+    method: 'pin', pinPos: [55, 620],
+    path: [[284,792], [284,876], [55,876], [55,478], [212,478], [212,410]]
+  },
+  W26: {
+    id: 'W26', isSubModified: true, modTag: '改動5:f1改NC',
+    from: 'f1.NC', to: 'NODE_JIA2', color: 'silver',
+    method: 'twist', twistPos: [540, 485],
+    path: [[366,605], [366,520], [540,520], [540,485]]
+  }
+};
+
+function getActiveStandardWires() {
+  if (simulatorMode === 'subtractor') {
+    return WIRES.map(w => SUB_MODIFIED_WIRES[w.id] ? { ...w, ...SUB_MODIFIED_WIRES[w.id] } : w);
+  }
+  return WIRES;
+}
+
 // ============================================================================
 // 3. 教學步驟序列 (步驟 1 ~ 35)
 // ============================================================================
@@ -1167,9 +1642,9 @@ const STEPS = [
 ];
 
 // ============================================================================
-// 4. 狀態管理與自由模式資料結構
+// 4. 狀態管理、畫布縮放平移與自由模式資料結構
 // ============================================================================
-let simulatorMode = 'guided';   // 'guided' | 'free'
+let simulatorMode = 'guided';   // 'guided' | 'free' | 'subtractor'
 let currentStepIdx = 0;         // 0 ~ 34 (顯示為 步驟 1 ~ 35)
 let connectedWires = new Set(); // 已接通的標準 wire ID 集合
 let customWires = [];           // 自由模式下學生自創的非標準接線 [{ id, from, to, color, path }]
@@ -1179,6 +1654,15 @@ let mouseSvgPt = { x: 0, y: 0 };
 let showCurrentFlow = true;
 let tempTestActive = false;
 let hudCollapsed = false;       // 右上角模式提示框是否收起
+let currentSubTab = 0;          // 減法器原理深度解說分頁索引 (0 ~ 3)
+
+// 畫布 SVG viewBox 縮放與平移狀態
+const BASE_VB = { x: 0, y: 0, w: 1380, h: 940 };
+let viewBoxState = { x: 0, y: 0, w: 1380, h: 940 };
+let isPanningCanvas = false;
+let panDidMove = false;
+let panStartClient = { x: 0, y: 0 };
+let panStartVb = { x: 0, y: 0 };
 
 const TRUTH_TABLE_DATA = [
   { A0:1, A1:0, B0:0, B1:0, expr:'1 + 0 = 1', jia:0, yi:0, bing:1 },
@@ -1217,7 +1701,7 @@ function solveCircuitContinuity(overrideSwitches = null) {
   addBiEdge('PWR_NEG', 'LED_YI_NEG');
   addBiEdge('PWR_NEG', 'LED_BING_NEG');
 
-  // 2. 加入 14 顆微動開關內部彈片導通狀態 (透過內部節點 SW_INT_xx 追蹤進出方向)
+  // 2. 加入 14 顆微動開關內部彈片導通狀態 (完整支援包含 a3,b3,e1,e2,f1,f2 在內的所有 NO/NC 腳位)
   Object.values(CLUSTERS).forEach(cl => {
     const isPressed = swState[cl.id];
     const swList = [cl.sw.up, cl.sw.down, cl.sw.left, cl.sw.right].filter(Boolean);
@@ -1232,12 +1716,13 @@ function solveCircuitContinuity(overrideSwitches = null) {
     });
   });
 
-  // 3. 加入已接上的標準導線
+  // 3. 加入已接上的標準/減法器導線
   const stepObj = STEPS[currentStepIdx];
   const isIsolateYi1 = (simulatorMode === 'guided' && stepObj && stepObj.tempMode === 'TEST_YI2_ONLY' && tempTestActive);
   const hasCustom = customWires.length > 0;
+  const activeStdWires = getActiveStandardWires();
 
-  WIRES.forEach(w => {
+  activeStdWires.forEach(w => {
     if (!connectedWires.has(w.id)) return;
     if (isIsolateYi1 && w.id === 'W12') return;
 
@@ -1334,13 +1819,60 @@ function buildCustomOrthoPath(t1, t2, seedOffset = 0) {
 }
 
 // ============================================================================
-// 7. SVG 電路板視覺渲染引擎
+// 7. SVG 電路板視覺渲染引擎 (含放大字體與縮放支援)
 // ============================================================================
 const svgEl = document.getElementById('circuit-svg');
+
+function clampViewBox() {
+  if (viewBoxState.w >= BASE_VB.w) {
+    viewBoxState = { ...BASE_VB };
+    return;
+  }
+  const minW = BASE_VB.w / 3.2;
+  if (viewBoxState.w < minW) {
+    viewBoxState.w = minW;
+    viewBoxState.h = BASE_VB.h / 3.2;
+  }
+  viewBoxState.x = Math.max(0, Math.min(BASE_VB.w - viewBoxState.w, viewBoxState.x));
+  viewBoxState.y = Math.max(0, Math.min(BASE_VB.h - viewBoxState.h, viewBoxState.y));
+}
+
+function applySvgViewBox() {
+  clampViewBox();
+  svgEl.setAttribute('viewBox', `${viewBoxState.x.toFixed(1)} ${viewBoxState.y.toFixed(1)} ${viewBoxState.w.toFixed(1)} ${viewBoxState.h.toFixed(1)}`);
+  const pct = Math.round((BASE_VB.w / viewBoxState.w) * 100);
+  const zoomText = document.getElementById('zoom-pct-text');
+  if (zoomText) zoomText.textContent = `${pct}%`;
+  svgEl.style.cursor = (pct > 100) ? (isPanningCanvas ? 'grabbing' : 'grab') : 'default';
+}
+
+function zoomCanvasAtPoint(factor, svgFocalX, svgFocalY) {
+  const newW = Math.max(BASE_VB.w / 3.2, Math.min(BASE_VB.w, viewBoxState.w * factor));
+  const actualFactor = newW / viewBoxState.w;
+  const newH = viewBoxState.h * actualFactor;
+  viewBoxState.x = svgFocalX - (svgFocalX - viewBoxState.x) * actualFactor;
+  viewBoxState.y = svgFocalY - (svgFocalY - viewBoxState.y) * actualFactor;
+  viewBoxState.w = newW;
+  viewBoxState.h = newH;
+  applySvgViewBox();
+}
+
+function zoomCanvasBy(factor) {
+  const cx = viewBoxState.x + viewBoxState.w / 2;
+  const cy = viewBoxState.y + viewBoxState.h / 2;
+  zoomCanvasAtPoint(factor, cx, cy);
+}
+
+function resetCanvasZoom() {
+  viewBoxState = { ...BASE_VB };
+  applySvgViewBox();
+}
 
 function renderBoard() {
   const sim = solveCircuitContinuity();
   const { poweredNodes, nodeDist, isShortCircuit, ledJia, ledYi, ledBing } = sim;
+  const isSubMode = (simulatorMode === 'subtractor');
+  const allowAdvancedNc = (simulatorMode === 'free' || simulatorMode === 'subtractor');
 
   const scBanner = document.getElementById('short-circuit-banner');
   if (isShortCircuit) scBanner.classList.add('show');
@@ -1371,6 +1903,13 @@ function renderBoard() {
           <feMergeNode in="SourceGraphic" />
         </feMerge>
       </filter>
+      <filter id="sub-mod-glow" filterUnits="userSpaceOnUse" x="-50" y="-50" width="1500" height="1050">
+        <feGaussianBlur stdDeviation="4" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
     </defs>
 
     <!-- 上下底板分區背景 -->
@@ -1391,7 +1930,6 @@ function renderBoard() {
     html += `<path d="${d}" fill="none" stroke="${WIRE_COLORS.brown.hex}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>`;
   });
 
-  // 若任何一顆 LED 點亮，繪製由該 LED 短腳 (-) 流回黑軌 (-) 的回流電流動畫
   if (showCurrentFlow) {
     if (ledJia) {
       const d = pointsToOrthoPath([[345,112], [345,124], [562,124], [562,472], [635,472]]);
@@ -1407,12 +1945,14 @@ function renderBoard() {
     }
   }
 
-  // --- B. 繪製已連接的標準導線與正確物理流向的電流動畫 ---
+  // --- B. 繪製已連接的標準/減法器導線與正確物理流向的電流動畫 ---
   const isIsolateYi1 = (simulatorMode === 'guided' && stepObj && stepObj.tempMode === 'TEST_YI2_ONLY' && tempTestActive);
+  const activeStdWires = getActiveStandardWires();
 
-  WIRES.forEach(w => {
+  activeStdWires.forEach(w => {
     if (!connectedWires.has(w.id)) return;
-    const isLatestStepWire = (simulatorMode === 'guided') && ((activeWire && activeWire.id === w.id) || (STEPS[currentStepIdx].wireIndex === WIRES.indexOf(w)));
+    const isLatestStepWire = (simulatorMode === 'guided') && ((activeWire && activeWire.id === w.id) || (STEPS[currentStepIdx].wireIndex === WIRES.findIndex(item => item.id === w.id)));
+    const isSubHighlight = isSubMode && Boolean(w.isSubModified);
     const d = pointsToOrthoPath(w.path);
     const colHex = WIRE_COLORS[w.color].hex;
     const wireOpacity = (isIsolateYi1 && w.id === 'W12') ? 0.25 : 1;
@@ -1421,6 +1961,12 @@ function renderBoard() {
     html += `<g opacity="${wireOpacity}" ${clickAttr}>`;
     if (simulatorMode === 'free') {
       html += `<title>點擊刪除此條導線 (${TERMINALS[w.from].label} ↔ ${TERMINALS[w.to].label})</title>`;
+    } else if (isSubHighlight) {
+      html += `<title>【${w.modTag}】${TERMINALS[w.from].label} ↔ ${TERMINALS[w.to].label}</title>`;
+    }
+
+    if (isSubHighlight) {
+      html += `<path d="${d}" fill="none" stroke="#f59e0b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" filter="url(#sub-mod-glow)"/>`;
     }
 
     if (w.id === 'W16') {
@@ -1439,11 +1985,12 @@ function renderBoard() {
         }
       }
     } else {
-      html += `<path d="${d}" fill="none" stroke="#0f172a" stroke-width="${isLatestStepWire ? 9 : 7.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      html += `<path d="${d}" fill="none" stroke="#0f172a" stroke-width="${(isLatestStepWire || isSubHighlight) ? 8.8 : 7.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-      if (w.color2 && w.pinPos) {
+      const splitAnchor = w.pinPos || w.twistPos;
+      if (w.color2 && splitAnchor) {
         const col2Hex = WIRE_COLORS[w.color2].hex;
-        const { path1, path2 } = splitOrthoPathAtPin(w.path, w.pinPos);
+        const { path1, path2 } = splitOrthoPathAtPin(w.path, splitAnchor);
         const d1 = pointsToOrthoPath(path1);
         const d2 = pointsToOrthoPath(path2);
         html += `<path d="${d1}" fill="none" stroke="${colHex}" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -1455,15 +2002,27 @@ function renderBoard() {
       const isPowered = showCurrentFlow && (poweredNodes.has(w.from) && poweredNodes.has(w.to));
       if (isPowered) {
         if (w.id === 'W7') {
-          const a2Feeding = !switchGroups.A0;
-          const branchA = a2Feeding
-            ? [[1085,732], [1245,732], [1245,515]]
-            : [[1245,515], [1245,732], [1085,732]];
-          const branchB = a2Feeding
-            ? [[1245,515], [1245,332], [1085,332]]
-            : [[1085,332], [1245,332], [1245,515]];
-          html += `<path d="${pointsToOrthoPath(branchA)}" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="wire-live-flow" filter="url(#wire-glow)"/>`;
-          html += `<path d="${pointsToOrthoPath(branchB)}" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="wire-live-flow" filter="url(#wire-glow)"/>`;
+          if (isSubMode) {
+            const a2Feeding = switchGroups.A0;
+            const branchA = a2Feeding
+              ? [[1085,765], [1245,765], [1245,515]]
+              : [[1245,515], [1245,765], [1085,765]];
+            const branchB = a2Feeding
+              ? [[1245,515], [1245,332], [1085,332]]
+              : [[1085,332], [1245,332], [1245,515]];
+            html += `<path d="${pointsToOrthoPath(branchA)}" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="wire-live-flow" filter="url(#wire-glow)"/>`;
+            html += `<path d="${pointsToOrthoPath(branchB)}" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="wire-live-flow" filter="url(#wire-glow)"/>`;
+          } else {
+            const a2Feeding = !switchGroups.A0;
+            const branchA = a2Feeding
+              ? [[1085,732], [1245,732], [1245,515]]
+              : [[1245,515], [1245,732], [1085,732]];
+            const branchB = a2Feeding
+              ? [[1245,515], [1245,332], [1085,332]]
+              : [[1085,332], [1245,332], [1245,515]];
+            html += `<path d="${pointsToOrthoPath(branchA)}" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="wire-live-flow" filter="url(#wire-glow)"/>`;
+            html += `<path d="${pointsToOrthoPath(branchB)}" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="wire-live-flow" filter="url(#wire-glow)"/>`;
+          }
         } else {
           const flowPts = w.flowReverse ? [...w.path].reverse() : w.path;
           const flowD = pointsToOrthoPath(flowPts);
@@ -1472,7 +2031,6 @@ function renderBoard() {
       }
     }
 
-    // 繪製排針符號 (黑色小長方形)
     if (w.method === 'pin' && w.pinPos) {
       const [px, py] = w.pinPos;
       html += `
@@ -1484,7 +2042,6 @@ function renderBoard() {
       `;
     }
 
-    // 繪製扭線符號 (紅色雙三角菱形)
     if (w.method === 'twist' && w.twistPos) {
       const [tx, ty] = w.twistPos;
       html += `
@@ -1496,6 +2053,26 @@ function renderBoard() {
     }
     html += `</g>`;
   });
+
+  // 減法器模式的 5 處改動醒目標籤徽章
+  if (isSubMode) {
+    const modBadges = [
+      { x: 1140, y: 696, text: '★ 改動1 (a2.NC→b2)' },
+      { x: 1292, y: 642, text: '★ 改動2 (a2.NO扭線)' },
+      { x: 1110, y: 896, text: '★ 改動3 (a3改NC)' },
+      { x: 145,  y: 896, text: '★ 改動4 (e1改NC)' },
+      { x: 454,  y: 505, text: '★ 改動5 (f1改NC)' }
+    ];
+    modBadges.forEach(b => {
+      const wBox = b.text.length * 9 + 16;
+      html += `
+        <g transform="translate(${b.x}, ${b.y})" pointer-events="none">
+          <rect x="${-wBox / 2}" y="-12" width="${wBox}" height="22" rx="5" fill="#78350f" stroke="#fbbf24" stroke-width="1.8"/>
+          <text x="0" y="3.5" font-size="12" font-weight="900" fill="#fef08a" text-anchor="middle">${b.text}</text>
+        </g>
+      `;
+    });
+  }
 
   // --- B2. 繪製自由模式下學生的自創導線 ---
   customWires.forEach(cw => {
@@ -1522,17 +2099,17 @@ function renderBoard() {
     if (stepObj.tempMode === 'TEST_YI1') {
       const tempD = pointsToOrthoPath([[115,195], [115,148], [675,148], [675,112]]);
       html += `<path d="${tempD}" fill="none" stroke="#10b981" stroke-width="5" stroke-dasharray="10 6" stroke-linecap="round"/>`;
-      html += `<rect x="330" y="134" width="215" height="24" rx="5" fill="#065f46" stroke="#10b981" stroke-width="1.5"/>`;
-      html += `<text x="437" y="150" fill="#ecfdf5" font-size="12" font-weight="bold" text-anchor="middle">🔌 臨時測試：乙1 接觸乙燈長腳</text>`;
+      html += `<rect x="325" y="133" width="225" height="25" rx="5" fill="#065f46" stroke="#10b981" stroke-width="1.5"/>`;
+      html += `<text x="437" y="150" fill="#ecfdf5" font-size="13" font-weight="bold" text-anchor="middle">🔌 臨時測試：乙1 接觸乙燈長腳</text>`;
     } else if (stepObj.tempMode === 'TEST_JIA2') {
       const tempD = pointsToOrthoPath([[540,485], [540,136], [315,136], [315,112]]);
       html += `<path d="${tempD}" fill="none" stroke="#10b981" stroke-width="5" stroke-dasharray="10 6" stroke-linecap="round"/>`;
-      html += `<rect x="330" y="122" width="205" height="24" rx="5" fill="#065f46" stroke="#10b981" stroke-width="1.5"/>`;
-      html += `<text x="432" y="138" fill="#ecfdf5" font-size="12" font-weight="bold" text-anchor="middle">🔌 臨時測試：甲2 接觸甲燈長腳</text>`;
+      html += `<rect x="325" y="121" width="215" height="25" rx="5" fill="#065f46" stroke="#10b981" stroke-width="1.5"/>`;
+      html += `<text x="432" y="138" fill="#ecfdf5" font-size="13" font-weight="bold" text-anchor="middle">🔌 臨時測試：甲2 接觸甲燈長腳</text>`;
     }
   }
 
-  // --- D. 固定保留預覽虛線元素 #preview-wire (滑鼠移動時僅更新 d 屬性，不重繪整張畫布) ---
+  // --- D. 固定保留預覽虛線元素 #preview-wire ---
   let previewD = '';
   if (selectedStartTerm && TERMINALS[selectedStartTerm]) {
     const st = TERMINALS[selectedStartTerm];
@@ -1541,40 +2118,47 @@ function renderBoard() {
   }
   html += `<path id="preview-wire" d="${previewD}" fill="none" stroke="#0284c7" stroke-width="4" stroke-dasharray="7 5" pointer-events="none"/>`;
 
-  // --- E. 繪製中央壓接端子 (標註黑軌 - 與紅軌 +) ---
+  // --- E. 繪製中央壓接端子 (放大字體) ---
   html += `
     <g id="power-module">
-      <rect x="622" y="452" width="112" height="76" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
-      <line x1="622" y1="490" x2="734" y2="490" stroke="#1e293b" stroke-width="2"/>
-      <rect x="652" y="458" width="76" height="26" rx="4" fill="#1e293b"/>
-      <text x="690" y="476" font-size="13.5" font-weight="900" fill="#f8fafc" text-anchor="middle">黑軌 ( - )</text>
-      <rect x="652" y="496" width="76" height="26" rx="4" fill="#dc2626"/>
-      <text x="690" y="514" font-size="13.5" font-weight="900" fill="#ffffff" text-anchor="middle">紅軌 ( + )</text>
-      <text x="678" y="443" font-size="12.5" font-weight="900" fill="#334155" text-anchor="middle">中央電源壓接端子</text>
+      <rect x="618" y="450" width="120" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
+      <line x1="618" y1="490" x2="738" y2="490" stroke="#1e293b" stroke-width="2"/>
+      <rect x="650" y="456" width="82" height="28" rx="4" fill="#1e293b"/>
+      <text x="691" y="476" font-size="14.5" font-weight="900" fill="#f8fafc" text-anchor="middle">黑軌 ( − )</text>
+      <rect x="650" y="496" width="82" height="28" rx="4" fill="#dc2626"/>
+      <text x="691" y="516" font-size="14.5" font-weight="900" fill="#ffffff" text-anchor="middle">紅軌 ( + )</text>
+      <text x="678" y="441" font-size="14" font-weight="900" fill="#334155" text-anchor="middle">中央電源壓接端子</text>
     </g>
   `;
 
-  // --- F. 繪製最上方三顆 LED 燈：左甲(2²)、中乙(2¹)、右丙(2⁰) ---
-  const leds = [
-    { name: '甲', bit: '2² (數值 4)', cx: 330, cy: 52, posId: 'LED_JIA_POS', negId: 'LED_JIA_NEG', on: ledJia },
-    { name: '乙', bit: '2¹ (數值 2)', cx: 690, cy: 52, posId: 'LED_YI_POS',  negId: 'LED_YI_NEG',  on: ledYi },
-    { name: '丙', bit: '2⁰ (數值 1)', cx: 1050, cy: 52, posId: 'LED_BING_POS', negId: 'LED_BING_NEG', on: ledBing }
-  ];
+  // --- F. 繪製最上方三顆 LED 燈 (放大字體且確保不換行) ---
+  const leds = isSubMode
+    ? [
+        { name: '甲', bit: '-2² (-4 借位負號)', cx: 330, boxW: 274, nameDx: -84, bitDx: 36, posId: 'LED_JIA_POS',  negId: 'LED_JIA_NEG',  on: ledJia },
+        { name: '乙', bit: '+2¹ (+2)',        cx: 690, boxW: 224, nameDx: -46, bitDx: 38, posId: 'LED_YI_POS',   negId: 'LED_YI_NEG',   on: ledYi },
+        { name: '丙', bit: '+2⁰ (+1)',        cx: 1050,boxW: 224, nameDx: -46, bitDx: 38, posId: 'LED_BING_POS', negId: 'LED_BING_NEG', on: ledBing }
+      ]
+    : [
+        { name: '甲', bit: '2² (數值 4)', cx: 330, boxW: 224, nameDx: -46, bitDx: 38, posId: 'LED_JIA_POS',  negId: 'LED_JIA_NEG',  on: ledJia },
+        { name: '乙', bit: '2¹ (數值 2)', cx: 690, boxW: 224, nameDx: -46, bitDx: 38, posId: 'LED_YI_POS',   negId: 'LED_YI_NEG',   on: ledYi },
+        { name: '丙', bit: '2⁰ (數值 1)', cx: 1050,boxW: 224, nameDx: -46, bitDx: 38, posId: 'LED_BING_POS', negId: 'LED_BING_NEG', on: ledBing }
+      ];
 
   leds.forEach(led => {
     const bulbFill = led.on ? '#ff2a2a' : '#cbd5e1';
     const bulbStroke = led.on ? '#fef08a' : '#475569';
     const glowAttr = led.on ? 'filter="url(#led-glow-red)"' : '';
+    const halfW = led.boxW / 2;
     html += `
       <g>
-        <rect x="${led.cx - 105}" y="14" width="210" height="44" rx="8" fill="${led.on ? '#7f1d1d' : '#1e293b'}" stroke="${led.on ? '#ef4444' : '#475569'}" stroke-width="2"/>
-        <text x="${led.cx - 42}" y="42" font-size="20" font-weight="900" fill="${led.on ? '#fde047' : '#f8fafc'}" text-anchor="middle">${led.name}燈</text>
-        <text x="${led.cx + 35}" y="41" font-size="14" font-weight="bold" fill="${led.on ? '#fecaca' : '#94a3b8'}" text-anchor="middle">${led.bit}</text>
+        <rect x="${led.cx - halfW}" y="13" width="${led.boxW}" height="46" rx="8" fill="${led.on ? '#7f1d1d' : '#1e293b'}" stroke="${led.on ? '#ef4444' : '#475569'}" stroke-width="2"/>
+        <text x="${led.cx + led.nameDx}" y="43" font-size="21" font-weight="900" fill="${led.on ? '#fde047' : '#f8fafc'}" text-anchor="middle">${led.name}燈</text>
+        <text x="${led.cx + led.bitDx}" y="42" font-size="14.5" font-weight="bold" fill="${led.on ? '#fecaca' : '#cbd5e1'}" text-anchor="middle">${led.bit}</text>
 
         <line x1="${led.cx - 15}" y1="84" x2="${led.cx - 15}" y2="112" stroke="#64748b" stroke-width="4"/>
         <line x1="${led.cx + 15}" y1="84" x2="${led.cx + 15}" y2="112" stroke="#64748b" stroke-width="4"/>
-        <text x="${led.cx - 24}" y="104" font-size="11" font-weight="bold" fill="#b91c1c" text-anchor="end">長腳(+)</text>
-        <text x="${led.cx + 24}" y="104" font-size="11" font-weight="bold" fill="#78350f" text-anchor="start">短腳(-)</text>
+        <text x="${led.cx - 24}" y="105" font-size="12.5" font-weight="bold" fill="#b91c1c" text-anchor="end">長腳(+)</text>
+        <text x="${led.cx + 24}" y="105" font-size="12.5" font-weight="bold" fill="#78350f" text-anchor="start">短腳(-)</text>
 
         <circle cx="${led.cx}" cy="74" r="16" fill="${bulbFill}" stroke="${bulbStroke}" stroke-width="2.5" ${glowAttr}/>
         ${led.on ? `<circle cx="${led.cx - 5}" cy="69" r="5" fill="#ffffff" opacity="0.8"/>` : ''}
@@ -1582,12 +2166,12 @@ function renderBoard() {
     `;
   });
 
-  // --- G. 繪製四大微動開關組 (B1, B0, A1, A0) 與固定杜邦短引線 ---
+  // --- G. 繪製四大微動開關組 (B1, B0, A1, A0) 與放大後的 COM/NO/NC 與中文狀態標籤 ---
   Object.values(CLUSTERS).forEach(cl => {
     const { cx, cy, sw, id, label } = cl;
     const isPressed = switchGroups[id];
 
-    const pinTerms = Object.values(TERMINALS).filter(t => t.group === id);
+    const pinTerms = Object.values(TERMINALS).filter(t => t.group === id && (!t.isAdvancedNc || allowAdvancedNc));
     pinTerms.forEach(t => {
       const cHex = WIRE_COLORS[t.color].hex;
       const isPinPowered = showCurrentFlow && poweredNodes.has(t.id);
@@ -1595,8 +2179,8 @@ function renderBoard() {
       const midY = (t.pinY + t.y) / 2;
       html += `
         <line x1="${t.pinX}" y1="${t.pinY}" x2="${midX}" y2="${midY}" stroke="#94a3b8" stroke-width="5" stroke-linecap="butt"/>
-        <line x1="${midX}" y1="${midY}" x2="${t.x}" y2="${t.y}" stroke="#0f172a" stroke-width="7.5" stroke-linecap="round"/>
-        <line x1="${midX}" y1="${midY}" x2="${t.x}" y2="${t.y}" stroke="${cHex}" stroke-width="4.8" stroke-linecap="round"/>
+        <line x1="${midX}" y1="${midY}" x2="${t.x}" y2="${t.y}" stroke="#0f172a" stroke-width="${t.isAdvancedNc ? 6 : 7.5}" stroke-linecap="round"/>
+        <line x1="${midX}" y1="${midY}" x2="${t.x}" y2="${t.y}" stroke="${cHex}" stroke-width="${t.isAdvancedNc ? 3.8 : 4.8}" stroke-linecap="round"/>
       `;
       if (isPinPowered) {
         const intNode = `SW_INT_${t.swName}`;
@@ -1611,100 +2195,106 @@ function renderBoard() {
       }
     });
 
-    // 不接線的空 NC 腳
-    html += `<line x1="${cx - 46}" y1="${cy + 26}" x2="${cx - 46}" y2="${cy + 75}" stroke="#94a3b8" stroke-width="5"/>`;
-    if (sw.right) {
-      html += `<line x1="${cx + 36}" y1="${cy - 26}" x2="${cx + 36}" y2="${cy - 75}" stroke="#94a3b8" stroke-width="5"/>`;
+    if (!allowAdvancedNc) {
+      html += `<line x1="${cx - 46}" y1="${cy + 26}" x2="${cx - 46}" y2="${cy + 75}" stroke="#94a3b8" stroke-width="5"/>`;
+      if (sw.right) {
+        html += `<line x1="${cx + 36}" y1="${cy - 26}" x2="${cx + 36}" y2="${cy - 75}" stroke="#94a3b8" stroke-width="5"/>`;
+      }
     }
 
     // 微動開關外殼與中心黑色連動按壓塊
     html += `<g class="switch-cluster-btn" onpointerdown="toggleSwitchGroup('${id}', event)">`;
     html += `<rect x="${cx - 26}" y="${cy - 26}" width="52" height="52" fill="${isPressed ? '#2563eb' : '#0f172a'}"/>`;
 
-    // 上直立開關 (a1, b1, c1, d1)
+    // 上直立開關 (a1, b1, c1, d1) - COM/NO/NC 放大至 14px
     html += `
       <rect class="cluster-bg" x="${cx - 22}" y="${cy - 118}" width="44" height="96" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.5"/>
-      <text x="${cx}" y="${cy - 76}" font-size="24" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.up[0]}</text>
-      <text x="${cx}" y="${cy - 48}" font-size="24" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.up[1]}</text>
-      <text x="${cx - 28}" y="${cy - 110}" font-size="11" font-weight="900" fill="#0f172a" text-anchor="end">COM</text>
-      <text x="${cx - 28}" y="${cy - 77}" font-size="11" font-weight="900" fill="#0f172a" text-anchor="end">NO</text>
-      <text x="${cx - 28}" y="${cy - 44}" font-size="11" font-weight="900" fill="#0f172a" text-anchor="end">NC</text>
+      <text x="${cx}" y="${cy - 76}" font-size="25" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.up[0]}</text>
+      <text x="${cx}" y="${cy - 48}" font-size="25" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.up[1]}</text>
+      <text x="${cx - 27}" y="${cy - 111}" font-size="14" font-weight="900" fill="#0f172a" text-anchor="end">COM</text>
+      <text x="${cx - 27}" y="${cy - 78}" font-size="14" font-weight="900" fill="#0f172a" text-anchor="end">NO</text>
+      <text x="${cx - 27}" y="${cy - 45}" font-size="14" font-weight="900" fill="#0f172a" text-anchor="end">NC</text>
     `;
 
-    // 下直立開關 (a2, b2, c2, d2)
+    // 下直立開關 (a2, b2, c2, d2) - NC/NO/COM 放大至 14px
     html += `
       <rect class="cluster-bg" x="${cx - 22}" y="${cy + 22}" width="44" height="96" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.5"/>
-      <text x="${cx}" y="${cy + 62}" font-size="24" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.down[0]}</text>
-      <text x="${cx}" y="${cy + 90}" font-size="24" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.down[1]}</text>
-      <text x="${cx + 28}" y="${cy + 28}" font-size="11" font-weight="900" fill="#0f172a" text-anchor="start">NC</text>
-      <text x="${cx + 28}" y="${cy + 61}" font-size="11" font-weight="900" fill="#0f172a" text-anchor="start">NO</text>
-      <text x="${cx + 28}" y="${cy + 93}" font-size="11" font-weight="900" fill="#0f172a" text-anchor="start">COM</text>
+      <text x="${cx}" y="${cy + 62}" font-size="25" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.down[0]}</text>
+      <text x="${cx}" y="${cy + 90}" font-size="25" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.down[1]}</text>
+      <text x="${cx + 27}" y="${cy + 27}" font-size="14" font-weight="900" fill="#0f172a" text-anchor="start">NC</text>
+      <text x="${cx + 27}" y="${cy + 60}" font-size="14" font-weight="900" fill="#0f172a" text-anchor="start">NO</text>
+      <text x="${cx + 27}" y="${cy + 93}" font-size="14" font-weight="900" fill="#0f172a" text-anchor="start">COM</text>
     `;
 
-    // 左橫置開關 (a3, b3, e1, e2)
+    // 左橫置開關 (a3, b3, e1, e2) - COM/NO/NC 放大至 13.5px
     html += `
       <rect class="cluster-bg" x="${cx - 128}" y="${cy - 18}" width="102" height="44" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.5"/>
-      <text x="${cx - 77}" y="${cy + 12}" font-size="24" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.left}</text>
-      <text x="${cx - 126}" y="${cy + 42}" font-size="10.5" font-weight="900" fill="#0f172a" text-anchor="end">COM</text>
-      <text x="${cx - 88}" y="${cy + 42}" font-size="10.5" font-weight="900" fill="#0f172a" text-anchor="end">NO</text>
-      <text x="${cx - 52}" y="${cy + 42}" font-size="10.5" font-weight="900" fill="#64748b" text-anchor="end">NC</text>
+      <text x="${cx - 77}" y="${cy + 13}" font-size="25" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.left}</text>
+      <text x="${cx - 124}" y="${cy + 44}" font-size="13.5" font-weight="900" fill="#0f172a" text-anchor="end">COM</text>
+      <text x="${cx - 87}" y="${cy + 44}" font-size="13.5" font-weight="900" fill="#0f172a" text-anchor="end">NO</text>
+      <text x="${cx - 51}" y="${cy + 44}" font-size="13.5" font-weight="900" fill="${allowAdvancedNc ? '#0284c7' : '#64748b'}" text-anchor="end">NC</text>
     `;
 
-    // 右橫置開關 (f1, f2)
+    // 右橫置開關 (f1, f2) - NC/NO/COM 放大至 13.5px
     if (sw.right) {
       html += `
         <rect class="cluster-bg" x="${cx + 26}" y="${cy - 26}" width="102" height="44" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.5"/>
-        <text x="${cx + 77}" y="${cy + 4}" font-size="24" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.right}</text>
-        <text x="${cx + 43}" y="${cy - 34}" font-size="10.5" font-weight="900" fill="#64748b" text-anchor="start">NC</text>
-        <text x="${cx + 78}" y="${cy - 34}" font-size="10.5" font-weight="900" fill="#0f172a" text-anchor="start">NO</text>
-        <text x="${cx + 114}" y="${cy - 34}" font-size="10.5" font-weight="900" fill="#0f172a" text-anchor="start">COM</text>
+        <text x="${cx + 77}" y="${cy + 5}" font-size="25" font-weight="900" fill="#dc2626" text-anchor="middle">${sw.right}</text>
+        <text x="${cx + 41}" y="${cy - 34}" font-size="13.5" font-weight="900" fill="${allowAdvancedNc ? '#0284c7' : '#64748b'}" text-anchor="start">NC</text>
+        <text x="${cx + 77}" y="${cy - 34}" font-size="13.5" font-weight="900" fill="#0f172a" text-anchor="start">NO</text>
+        <text x="${cx + 113}" y="${cy - 34}" font-size="13.5" font-weight="900" fill="#0f172a" text-anchor="start">COM</text>
       `;
     }
 
-    // 開關組大標示牌
+    // 開關組大標示牌 (加寬加高至 176x46，放大「已按下 1 / 放開 0」與「導通 NO / 導通 NC」中文字體且單行不換行)
     const badgeFill = isPressed ? '#1d4ed8' : '#0f172a';
     const badgeStroke = isPressed ? '#60a5fa' : '#475569';
     html += `
-      <g transform="translate(${cx + 58}, ${cy + 148})">
-        <rect x="-52" y="-19" width="132" height="36" rx="8" fill="${badgeFill}" stroke="${badgeStroke}" stroke-width="2.5"/>
-        <text x="-16" y="6" font-size="22" font-weight="900" fill="#ffffff" text-anchor="middle">${label}</text>
-        <text x="43" y="-3" font-size="10.5" font-weight="bold" fill="${isPressed ? '#fde047' : '#94a3b8'}" text-anchor="middle">${isPressed ? '【已按下 1】' : '【放開 0】'}</text>
-        <text x="43" y="11" font-size="10" font-weight="bold" fill="#cbd5e1" text-anchor="middle">${isPressed ? '導通 NO' : '導通 NC'}</text>
+      <g transform="translate(${cx + 52}, ${cy + 150})">
+        <rect x="-64" y="-23" width="176" height="46" rx="9" fill="${badgeFill}" stroke="${badgeStroke}" stroke-width="2.5"/>
+        <text x="-34" y="8" font-size="25" font-weight="900" fill="#ffffff" text-anchor="middle">${label}</text>
+        <text x="46" y="-4" font-size="13.5" font-weight="bold" fill="${isPressed ? '#fde047' : '#e2e8f0'}" text-anchor="middle">${isPressed ? '【已按下 1】' : '【放開 0】'}</text>
+        <text x="46" y="15" font-size="13" font-weight="bold" fill="${isPressed ? '#dbeafe' : '#cbd5e1'}" text-anchor="middle">${isPressed ? '導通 NO' : '導通 NC'}</text>
       </g>
     `;
     html += `</g>`;
   });
 
-  // --- H. 繪製中繼標籤節點 (未進位線、進位線、乙1、乙2、甲1、甲2) ---
+  // --- H. 繪製中繼標籤節點 (放大字體至 14px) ---
   const tagNodes = [
-    { id: 'NODE_NO_CARRY', showAfterWire: 'W7',  dx: 0, dy: -26 },
-    { id: 'NODE_CARRY',    showAfterWire: 'W8',  dx: 0, dy: -22 },
-    { id: 'NODE_YI1',      showAfterWire: 'W12', dx: 0, dy: -22 },
-    { id: 'NODE_YI2',      showAfterWire: 'W16', dx: -48, dy: 0 },
-    { id: 'NODE_JIA1',     showAfterWire: 'W20', dx: 0, dy: -22 },
-    { id: 'NODE_JIA2',     showAfterWire: 'W23', dx: -42, dy: -18 }
+    { id: 'NODE_NO_CARRY', showAfterWire: 'W7',  dx: 0, dy: -28 },
+    { id: 'NODE_CARRY',    showAfterWire: 'W8',  dx: 0, dy: -24 },
+    { id: 'NODE_YI1',      showAfterWire: 'W12', dx: 0, dy: -24 },
+    { id: 'NODE_YI2',      showAfterWire: 'W16', dx: -54, dy: 0 },
+    { id: 'NODE_JIA1',     showAfterWire: 'W20', dx: 0, dy: -24 },
+    { id: 'NODE_JIA2',     showAfterWire: 'W23', dx: -46, dy: -20 }
   ];
 
   tagNodes.forEach(tn => {
     const t = TERMINALS[tn.id];
     const usedInCustom = customWires.some(cw => cw.from === tn.id || cw.to === tn.id);
-    const isVisible = (simulatorMode === 'free') || connectedWires.has(tn.showAfterWire) || targetEndpoints.includes(tn.id) || usedInCustom;
+    const isVisible = (simulatorMode === 'free' || isSubMode) || connectedWires.has(tn.showAfterWire) || targetEndpoints.includes(tn.id) || usedInCustom;
     if (!isVisible) return;
     const isPowered = showCurrentFlow && poweredNodes.has(tn.id);
+    const displayTag = (isSubMode && t.subTagText) ? t.subTagText : t.tagText;
+    const isSubRenamed = isSubMode && Boolean(t.subTagText);
+    const boxW = Math.max(88, displayTag.length * 14 + 20);
     html += `
       <g transform="translate(${t.x + tn.dx}, ${t.y + tn.dy})">
-        <rect x="-42" y="-13" width="84" height="24" rx="5" fill="${isPowered ? '#fef08a' : '#ffffff'}" stroke="#dc2626" stroke-width="2"/>
-        <text x="0" y="4" font-size="12.5" font-weight="900" fill="#dc2626" text-anchor="middle">${t.tagText}</text>
+        <rect x="${-boxW / 2}" y="-14" width="${boxW}" height="26" rx="5" fill="${isPowered ? '#fef08a' : (isSubRenamed ? '#fffbeb' : '#ffffff')}" stroke="${isSubRenamed ? '#d97706' : '#dc2626'}" stroke-width="${isSubRenamed ? 2.5 : 2}"/>
+        <text x="0" y="4.5" font-size="14" font-weight="900" fill="${isSubRenamed ? '#b45309' : '#dc2626'}" text-anchor="middle">${displayTag}</text>
       </g>
     `;
   });
 
   // --- I. 繪製所有可點擊端點圓點、15px 隱形感應擴大區與目標金色呼吸光圈 ---
   Object.values(TERMINALS).forEach(t => {
+    if (t.isAdvancedNc && !allowAdvancedNc) return;
+
     if (t.isTag) {
       const usedInCustom = customWires.some(cw => cw.from === t.id || cw.to === t.id);
-      const relevant = (simulatorMode === 'free') || targetEndpoints.includes(t.id) || usedInCustom ||
-        WIRES.some(w => connectedWires.has(w.id) && (w.from === t.id || w.to === t.id || w.viaNode === t.id));
+      const relevant = (simulatorMode === 'free' || isSubMode) || targetEndpoints.includes(t.id) || usedInCustom ||
+        activeStdWires.some(w => connectedWires.has(w.id) && (w.from === t.id || w.to === t.id || w.viaNode === t.id));
       if (!relevant) return;
     }
 
@@ -1720,36 +2310,83 @@ function renderBoard() {
       html += `<circle cx="${t.x}" cy="${t.y}" r="14" class="selected-ring"/>`;
     }
 
+    const dotRadius = t.isAdvancedNc
+      ? 5.8
+      : ((isTarget || simulatorMode === 'free') ? 7.5 : 5.5);
+
     html += `
       <g class="terminal-group" onpointerdown="handleTerminalClick('${t.id}', event)">
         <title>${t.label}</title>
-        <!-- 隱形大範圍感應區 (半徑 15px)，確保任何滑鼠或觸控板都能輕鬆點中 -->
         <circle cx="${t.x}" cy="${t.y}" r="15" fill="transparent"/>
-        <circle class="terminal-dot" cx="${t.x}" cy="${t.y}" r="${isTarget || simulatorMode === 'free' ? 7.5 : 5.5}"
+        <circle class="terminal-dot" cx="${t.x}" cy="${t.y}" r="${dotRadius}"
           fill="${isPowered ? '#fde047' : cHex}"
-          stroke="#0f172a" stroke-width="2"/>
+          stroke="${t.isAdvancedNc ? '#475569' : '#0f172a'}" stroke-width="${t.isAdvancedNc ? 1.8 : 2}"/>
+        ${t.isAdvancedNc ? `<text x="${t.x + 11}" y="${t.y + 4}" font-size="11.5" font-weight="900" fill="#334155" pointer-events="none">NC</text>` : ''}
       </g>
     `;
   });
 
   svgEl.innerHTML = html;
+  applySvgViewBox();
   updateSidePanelAndReadout(sim);
 }
 
 // ============================================================================
-// 8. 端點點擊互動邏輯 (修正滑鼠移動重繪導致點擊失效之問題)
+// 8. 端點點擊、畫布滾輪縮放與拖曳平移互動邏輯
 // ============================================================================
-svgEl.addEventListener('pointermove', (e) => {
-  if (!selectedStartTerm || !TERMINALS[selectedStartTerm]) return;
+function clientToSvgPoint(clientX, clientY) {
   const pt = svgEl.createSVGPoint();
-  pt.x = e.clientX;
-  pt.y = e.clientY;
+  pt.x = clientX;
+  pt.y = clientY;
   const ctm = svgEl.getScreenCTM();
-  if (!ctm) return;
+  if (!ctm) return { x: 0, y: 0 };
   const cursorPt = pt.matrixTransform(ctm.inverse());
+  return { x: cursorPt.x, y: cursorPt.y };
+}
+
+svgEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const focal = clientToSvgPoint(e.clientX, e.clientY);
+  const factor = (e.deltaY < 0) ? 0.85 : 1.18;
+  zoomCanvasAtPoint(factor, focal.x, focal.y);
+}, { passive: false });
+
+svgEl.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 && e.button !== 1) return;
+  isPanningCanvas = true;
+  panDidMove = false;
+  panStartClient = { x: e.clientX, y: e.clientY };
+  panStartVb = { ...viewBoxState };
+  if (viewBoxState.w < BASE_VB.w) {
+    svgEl.style.cursor = 'grabbing';
+  }
+});
+
+svgEl.addEventListener('pointermove', (e) => {
+  // 1. 處理畫布拖曳平移 (僅在已放大或中鍵拖曳時)
+  if (isPanningCanvas) {
+    const dxPx = e.clientX - panStartClient.x;
+    const dyPx = e.clientY - panStartClient.y;
+    if (Math.abs(dxPx) > 4 || Math.abs(dyPx) > 4) {
+      panDidMove = true;
+    }
+    if (panDidMove && (viewBoxState.w < BASE_VB.w || e.buttons === 4)) {
+      const rect = svgEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const scaleX = viewBoxState.w / rect.width;
+        const scaleY = viewBoxState.h / rect.height;
+        viewBoxState.x = panStartVb.x - dxPx * scaleX;
+        viewBoxState.y = panStartVb.y - dyPx * scaleY;
+        applySvgViewBox();
+      }
+    }
+  }
+
+  // 2. 更新拉線預覽虛線
+  if (!selectedStartTerm || !TERMINALS[selectedStartTerm]) return;
+  const cursorPt = clientToSvgPoint(e.clientX, e.clientY);
   mouseSvgPt = { x: Math.round(cursorPt.x), y: Math.round(cursorPt.y) };
 
-  // 只單獨更新 #preview-wire 的路徑屬性，絕對不重建 SVG DOM，讓第二下點擊 100% 穩定觸發
   const previewEl = document.getElementById('preview-wire');
   if (previewEl) {
     const st = TERMINALS[selectedStartTerm];
@@ -1758,10 +2395,30 @@ svgEl.addEventListener('pointermove', (e) => {
   }
 });
 
+window.addEventListener('pointerup', () => {
+  if (isPanningCanvas) {
+    const wasDrag = panDidMove;
+    isPanningCanvas = false;
+    panDidMove = false;
+    applySvgViewBox();
+    if (!wasDrag && selectedStartTerm) {
+      selectedStartTerm = null;
+      renderBoard();
+    }
+  }
+});
+
 function handleTerminalClick(termId, event) {
   if (event) {
     event.stopPropagation();
     event.preventDefault();
+  }
+
+  // ---------------- 【減法器模式(特殊)】預設完整電路展示 ----------------
+  if (simulatorMode === 'subtractor') {
+    const clickedName = TERMINALS[termId] ? TERMINALS[termId].label : termId;
+    showToast(`➖ [減法器模式] 目前已接好完整減法器電路（點到：${clickedName}）。請點擊 A0/A1/B0/B1 開關測試！`);
+    return;
   }
 
   // ---------------- 【自由模式】任意端點配對接線 ----------------
@@ -1872,16 +2529,8 @@ function handleTerminalClick(termId, event) {
   }
 }
 
-// 點擊畫布空白處取消當前起點選取
-svgEl.addEventListener('pointerdown', () => {
-  if (selectedStartTerm) {
-    selectedStartTerm = null;
-    renderBoard();
-  }
-});
-
 // ============================================================================
-// 9. 自由模式管理與 16 狀態自動診斷引擎
+// 9. 模式切換管理、減法器分頁與 16 狀態自動診斷引擎
 // ============================================================================
 function toggleHudHint() {
   hudCollapsed = !hudCollapsed;
@@ -1896,43 +2545,97 @@ function toggleHudHint() {
   }
 }
 
+function switchSubTab(tabIdx) {
+  currentSubTab = tabIdx;
+  for (let i = 0; i < 4; i++) {
+    const btn = document.getElementById(`sub-tab-btn-${i}`);
+    const panel = document.getElementById(`sub-tab-panel-${i}`);
+    if (btn) btn.className = 'sub-tab-btn' + (i === tabIdx ? ' active' : '');
+    if (panel) panel.className = 'sub-tab-content' + (i === tabIdx ? ' active' : '');
+  }
+}
+
 function setSimulatorMode(mode) {
+  const prevMode = simulatorMode;
   simulatorMode = mode;
   selectedStartTerm = null;
   tempTestActive = false;
 
   const btnGuided = document.getElementById('btn-mode-guided');
   const btnFree = document.getElementById('btn-mode-free');
+  const btnSub = document.getElementById('btn-mode-sub');
   const stageSelect = document.getElementById('stage-select');
   const hudHint = document.getElementById('hud-mode-hint');
   const hudTitle = document.getElementById('hud-mode-title');
   const hudBody = document.getElementById('hud-mode-body');
   const diagBox = document.getElementById('diag-result-box');
+  const headerTitle = document.getElementById('main-header-title');
 
-  if (mode === 'free') {
-    btnGuided.className = 'mode-btn';
-    btnFree.className = 'mode-btn active-free';
+  const cardMain = document.getElementById('card-main-control');
+  const cardSwitch = document.getElementById('card-switch-console');
+  const cardTruth = document.getElementById('card-truth-table');
+  const subPanel = document.getElementById('subtractor-panel');
+
+  btnGuided.className = 'mode-btn';
+  btnFree.className = 'mode-btn';
+  btnSub.className = 'mode-btn';
+
+  if (mode === 'subtractor') {
+    btnSub.className = 'mode-btn active-sub';
     stageSelect.disabled = true;
-    hudHint.className = 'hud-pill free-mode-pill' + (hudCollapsed ? ' collapsed' : '');
-    hudTitle.innerHTML = `🛠️ <b>自由接線模式</b>`;
+    headerTitle.textContent = '運算的本質：二位元減法器 (進階彩蛋)';
+
+    WIRES.forEach(w => connectedWires.add(w.id));
+    customWires = [];
+
+    cardMain.style.display = 'none';
+    cardSwitch.style.display = 'none';
+    cardTruth.style.display = 'none';
+    subPanel.style.display = 'flex';
+
+    hudHint.className = 'hud-pill sub-mode-pill' + (hudCollapsed ? ' collapsed' : '');
+    hudTitle.innerHTML = `➖ <b>減法器模式 (特殊)</b>`;
     hudBody.innerHTML = `
-      1. 點擊<b>任意兩個端點</b>即可自由拉線。<br>
-      2. <b>直接點擊已接好的導線</b>即可將該線拆除。<br>
-      3. 右側可執行「🔍 自動診斷目前電路」！
+      ⚠️ <b>此為進階邏輯彩蛋，建議完全搞懂二位元加法器後再來挑戰理解！</b><br>
+      • 0 新零件，僅改動 A 組 4 顆開關（a2, a3, e1, f1）的 5 條接線。<br>
+      • 點擊畫布 <b>A0、B0、A1、B1</b> 測試 3 位元二補數減法！
     `;
-    showToast(`🛠️ 已切換至「自由模式」！您可以任意接線或點擊導線拆除，探索不同接法的結果。`);
+    showToast(`➖ 已切換至「減法器模式(特殊)」！0 新零件、僅改 A 組 4 顆開關，請點擊開關測試 A − B！`);
   } else {
-    btnGuided.className = 'mode-btn active-guided';
-    btnFree.className = 'mode-btn';
-    stageSelect.disabled = false;
-    diagBox.style.display = 'none';
-    hudHint.className = 'hud-pill' + (hudCollapsed ? ' collapsed' : '');
-    hudTitle.innerHTML = `💡 <b>引導接線模式</b>`;
-    hudBody.innerHTML = `
-      1. 依序點擊畫布上閃爍的兩個端點完成拉線，或按右側「⚡ 自動接上此線」。<br>
-      2. 隨時可點擊 <b>A0、B0、A1、B1</b> 測試燈號！
-    `;
-    showToast(`🧭 已切換回「引導模式」！`);
+    cardMain.style.display = 'block';
+    cardSwitch.style.display = 'block';
+    cardTruth.style.display = 'flex';
+    subPanel.style.display = 'none';
+    headerTitle.textContent = '運算的本質：自製二位元加法器';
+
+    if (prevMode === 'subtractor') {
+      syncWiresUpToStep(currentStepIdx);
+    }
+
+    if (mode === 'free') {
+      btnFree.className = 'mode-btn active-free';
+      stageSelect.disabled = true;
+      hudHint.className = 'hud-pill free-mode-pill' + (hudCollapsed ? ' collapsed' : '');
+      hudTitle.innerHTML = `🛠️ <b>自由接線模式</b>`;
+      hudBody.innerHTML = `
+        1. 點擊<b>任意兩個端點</b>（含實驗 NC 腳）即可自由拉線。<br>
+        2. <b>直接點擊已接好的導線</b>即可將該線拆除。<br>
+        3. 右側可執行「🔍 自動診斷目前電路」！
+      `;
+      showToast(`🛠️ 已切換至「自由模式」！已開放 6 顆開關的 NC 腳位供自由實驗。`);
+    } else {
+      btnGuided.className = 'mode-btn active-guided';
+      stageSelect.disabled = false;
+      diagBox.style.display = 'none';
+      hudHint.className = 'hud-pill' + (hudCollapsed ? ' collapsed' : '');
+      hudTitle.innerHTML = `💡 <b>引導接線模式</b>`;
+      hudBody.innerHTML = `
+        1. 依序點擊畫布上閃爍的兩個端點完成拉線，或按右側「⚡ 自動接上此線」。<br>
+        2. 隨時可點擊 <b>A0、B0、A1、B1</b> 測試燈號！<br>
+        3. 畫布支援<b>滾輪縮放</b>與<b>拖曳平移</b>局部檢視。
+      `;
+      showToast(`🧭 已切換回「引導模式」！`);
+    }
   }
   renderBoard();
 }
@@ -2039,7 +2742,7 @@ function syncWiresUpToStep(stepIdx) {
 }
 
 function jumpToStep(stepIdx) {
-  if (simulatorMode === 'free') setSimulatorMode('guided');
+  if (simulatorMode !== 'guided') setSimulatorMode('guided');
   currentStepIdx = Math.max(0, Math.min(STEPS.length - 1, stepIdx));
   syncWiresUpToStep(currentStepIdx);
   renderBoard();
@@ -2085,10 +2788,14 @@ function autoWireCurrentOrNext() {
 function completeAllWires() {
   WIRES.forEach(w => connectedWires.add(w.id));
   customWires = [];
-  currentStepIdx = STEPS.length - 1;
   tempTestActive = false;
   selectedStartTerm = null;
-  showToast(`🔌 已一鍵完成全部 28 條標準接線！請自由按壓開關組或點擊下方真值表測試！`);
+  if (simulatorMode === 'subtractor') {
+    showToast(`🔌 減法器電路全部 28 條連線皆已就位！`);
+  } else {
+    currentStepIdx = STEPS.length - 1;
+    showToast(`🔌 已一鍵完成全部 28 條標準接線！請自由按壓開關組或點擊下方真值表測試！`);
+  }
   renderBoard();
 }
 
@@ -2101,6 +2808,9 @@ function resetAllWires() {
   selectedStartTerm = null;
   document.getElementById('diag-result-box').style.display = 'none';
   releaseAllSwitches();
+  if (simulatorMode !== 'guided') {
+    setSimulatorMode('guided');
+  }
   showToast(`🔄 已重置回步驟 1 初始開關佈局！`);
   renderBoard();
 }
@@ -2141,6 +2851,39 @@ function setSwitchesFromRow(a0, a1, b0, b1) {
 }
 
 function updateSidePanelAndReadout(sim) {
+  const valA = (switchGroups.A1 ? 2 : 0) + (switchGroups.A0 ? 1 : 0);
+  const valB = (switchGroups.B1 ? 2 : 0) + (switchGroups.B0 ? 1 : 0);
+  const binA = `${switchGroups.A1 ? 1 : 0}${switchGroups.A0 ? 1 : 0}`;
+  const binB = `${switchGroups.B1 ? 1 : 0}${switchGroups.B0 ? 1 : 0}`;
+
+  // ---------------- 【減法器模式(特殊)】右側算式與二補數展開更新 ----------------
+  if (simulatorMode === 'subtractor') {
+    const subEqEl = document.getElementById('sub-eq-main');
+    const subDetailEl = document.getElementById('sub-twos-detail');
+    if (sim.isShortCircuit) {
+      subEqEl.textContent = `⚠️ 發生正負極短路！`;
+      subEqEl.className = 'sub-equation-main neg-result';
+      subDetailEl.textContent = `請檢查接線狀態`;
+    } else {
+      const wJia = sim.ledJia ? -4 : 0;
+      const wYi = sim.ledYi ? 2 : 0;
+      const wBing = sim.ledBing ? 1 : 0;
+      const diffVal = wJia + wYi + wBing;
+      const outBin = `${sim.ledJia ? 1 : 0}${sim.ledYi ? 1 : 0}${sim.ledBing ? 1 : 0}`;
+      const diffStr = diffVal < 0 ? `−${Math.abs(diffVal)}` : `${diffVal}`;
+
+      subEqEl.textContent = `A (${binA}₂ = ${valA}) − B (${binB}₂ = ${valB}) = ${diffStr}`;
+      subEqEl.className = 'sub-equation-main' + (diffVal < 0 ? ' neg-result' : '');
+
+      const jiaStr = sim.ledJia ? '甲(−4)' : '甲(0)';
+      const yiStr = sim.ledYi ? '乙(+2)' : '乙(0)';
+      const bingStr = sim.ledBing ? '丙(+1)' : '丙(0)';
+      subDetailEl.textContent = `燈號 ${outBin}₂ ➔ ${jiaStr} + ${yiStr} + ${bingStr} = ${diffStr}`;
+    }
+    return;
+  }
+
+  // ---------------- 【引導模式 & 自由模式】右側卡片更新 ----------------
   const stepBadge = document.getElementById('step-mode-badge');
   const stepCounter = document.getElementById('step-counter-text');
   const stepTitle = document.getElementById('step-title-text');
@@ -2160,7 +2903,7 @@ function updateSidePanelAndReadout(sim) {
     stepTitle.textContent = '自由探索與實驗接線模式';
     instrText.innerHTML = selectedStartTerm
       ? `🎯 已選擇起點：<b>${TERMINALS[selectedStartTerm].label}</b><br>請點擊畫布上任意第二個端點完成連接（或點空白處取消）。`
-      : `請直接點擊畫布上的<b>任意兩個端點</b>進行接線；若想拆掉某條線，<b>直接用滑鼠點擊該條導線</b>即可刪除！`;
+      : `請直接點擊畫布上的<b>任意兩個端點</b>（含 6 顆開關的實驗 NC 腳位）進行接線；若想拆掉某條線，<b>直接用滑鼠點擊該條導線</b>即可刪除！`;
     epUi.style.display = 'none';
     methodBadge.innerHTML = '';
     stepDesc.innerText = '在自由模式下，底層電路引擎會即時模擬您的任何接法（包含電流逆流、並聯搶電或正負極短路）。接完後可點擊下方「🔍 自動診斷目前電路」驗證是否符合全加器邏輯！';
@@ -2219,7 +2962,6 @@ function updateSidePanelAndReadout(sim) {
       }
     }
 
-    // 檢查點臨時測試按鈕顯示控制
     const tempBtn = document.getElementById('btn-temp-test');
     if (stepObj.tempMode) {
       tempBox.classList.add('active-box');
@@ -2252,11 +2994,6 @@ function updateSidePanelAndReadout(sim) {
     subSpan.textContent = `${swNames} | 狀態: ${pressed ? '1 (按下)' : '0 (放開)'}`;
   });
 
-  const valA = (switchGroups.A1 ? 2 : 0) + (switchGroups.A0 ? 1 : 0);
-  const valB = (switchGroups.B1 ? 2 : 0) + (switchGroups.B0 ? 1 : 0);
-  const binA = `${switchGroups.A1 ? 1 : 0}${switchGroups.A0 ? 1 : 0}`;
-  const binB = `${switchGroups.B1 ? 1 : 0}${switchGroups.B0 ? 1 : 0}`;
-
   const outVal = (sim.ledJia ? 4 : 0) + (sim.ledYi ? 2 : 0) + (sim.ledBing ? 1 : 0);
   const outBin = `${sim.ledJia ? 1 : 0}${sim.ledYi ? 1 : 0}${sim.ledBing ? 1 : 0}`;
 
@@ -2265,7 +3002,6 @@ function updateSidePanelAndReadout(sim) {
     ? `⚠️ 正負極短路！`
     : `亮燈：${outBin}₂ (十進位 ${outVal})`;
 
-  // 高亮真值表對應列
   const rows = document.querySelectorAll('#truth-table-body tr');
   rows.forEach((tr, idx) => {
     const d = TRUTH_TABLE_DATA[idx];
